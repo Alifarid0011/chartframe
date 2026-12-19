@@ -1,6 +1,7 @@
 package chartframe
 
 import (
+	"bufio"
 	"encoding/csv"
 	"fmt"
 	"io"
@@ -17,11 +18,17 @@ type Table struct {
 }
 
 // ReadCSV reads a header followed by strictly rectangular UTF-8 CSV records.
+// An optional UTF-8 BOM is accepted at the start of the input.
 func ReadCSV(reader io.Reader) (*Table, error) {
 	if reader == nil {
 		return nil, fmt.Errorf("CSV reader is nil")
 	}
-	parser := csv.NewReader(reader)
+	buffered := bufio.NewReader(reader)
+	// Strip the UTF-8 signature before CSV parsing so quoted headers work too.
+	if prefix, _ := buffered.Peek(3); string(prefix) == "\xef\xbb\xbf" {
+		_, _ = buffered.Discard(3)
+	}
+	parser := csv.NewReader(buffered)
 	headers, err := parser.Read()
 	if err != nil {
 		return nil, fmt.Errorf("CSV header: %w", err)
